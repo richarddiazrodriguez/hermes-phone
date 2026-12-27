@@ -8,10 +8,14 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 
 MODE_ENV = "HERMES_PHONE_MODE"
+ENGINE_ENV = "HERMES_PHONE_ENGINE"
 TWILIO = "twilio"
 WEB = "web"
 TWILIO_ENV = ("TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_FROM_NUMBER", "PUBLIC_BASE_URL")
 WEB_ENV = ("OPENAI_API_KEY", "PUBLIC_BASE_URL")
+# Web mode with the local voice engine (fork): no OpenAI key; the resident's
+# providers-layer base URL takes its place.
+LOCAL_WEB_ENV = ("PUBLIC_BASE_URL", "HERMES_PHONE_LOCAL_CORE_URL")
 
 
 @dataclass
@@ -30,6 +34,8 @@ def resolve(environ: Mapping[str, str]) -> Mode:
     Twilio is incomplete but OPENAI_API_KEY and PUBLIC_BASE_URL are set, else Twilio (missing)."""
     explicit = (environ.get(MODE_ENV) or "").strip().lower()
     if explicit == WEB:
+        if (environ.get(ENGINE_ENV) or "").strip().lower() == "local":
+            return Mode(WEB, _unset(environ, LOCAL_WEB_ENV), "explicit")
         return Mode(WEB, _unset(environ, WEB_ENV), "explicit")
     twilio_missing = _unset(environ, TWILIO_ENV)
     if explicit == TWILIO:
